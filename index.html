@@ -1,0 +1,347 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',system-ui,sans-serif;background:#f8fafc}
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;900&display=swap');
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}
+.line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.animate-pulse{animation:pulse 2s cubic-bezier(.4,0,.6,1) infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.toast-in{animation:slideIn .3s ease}
+@keyframes slideIn{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+</style>
+
+<div id="app" style="min-height:100vh;font-family:'DM Sans',system-ui,sans-serif"></div>
+
+<script>
+const CATEGORIES=["Elétrica e Automação","Tecnologia da Informação","Mecânica e Metalurgia","Segurança","Gestão e Negócios","Construção Civil","Idiomas"];
+const INITIAL_COURSES=[
+  {id:1,name:"Eletricista Industrial",hours:160,category:"Elétrica e Automação",price:0,description:"Formação completa para eletricistas industriais: instalações, manutenção e segurança elétrica."},
+  {id:2,name:"Soldagem MIG/MAG",hours:120,category:"Mecânica e Metalurgia",price:350,description:"Técnicas avançadas de soldagem MIG e MAG com prática intensiva em bancada."},
+  {id:3,name:"Programação Web Full Stack",hours:200,category:"Tecnologia da Informação",price:0,description:"HTML, CSS, JavaScript, React e Node.js para desenvolvimento web completo."},
+  {id:4,name:"Manutenção de Computadores",hours:80,category:"Tecnologia da Informação",price:200,description:"Diagnóstico e reparo de hardware, instalação de SO e redes."},
+  {id:5,name:"Segurança do Trabalho NR-35",hours:40,category:"Segurança",price:0,description:"Normas regulamentadoras de trabalho em altura com certificação MTE."},
+  {id:6,name:"AutoCAD 2D e 3D",hours:100,category:"Construção Civil",price:280,description:"Desenho técnico com AutoCAD para projetos industriais e civis."},
+  {id:7,name:"Operador de Empilhadeira",hours:32,category:"Mecânica e Metalurgia",price:150,description:"Habilitação para operação de empilhadeira conforme NR-11."},
+  {id:8,name:"Gestão da Qualidade ISO 9001",hours:60,category:"Gestão e Negócios",price:0,description:"Sistemas de gestão, auditorias internas e implementação da ISO 9001:2015."},
+  {id:9,name:"CNC: Programação e Operação",hours:140,category:"Mecânica e Metalurgia",price:420,description:"Tornos e fresas CNC, programação G-Code e CAM para usinagem de precisão."},
+  {id:10,name:"Instalações Hidráulicas",hours:80,category:"Construção Civil",price:230,description:"Projeto e execução de sistemas hidráulicos residenciais e comerciais."},
+  {id:11,name:"Excel Avançado para Gestão",hours:40,category:"Gestão e Negócios",price:120,description:"Tabelas dinâmicas, dashboards e automação com macros VBA."},
+  {id:12,name:"Inglês Técnico Industrial",hours:60,category:"Idiomas",price:180,description:"Inglês para manuais técnicos e comunicação profissional industrial."},
+];
+const BADGE_COLORS={
+  "Elétrica e Automação":"#92400e;background:#fef3c7",
+  "Tecnologia da Informação":"#1e40af;background:#dbeafe",
+  "Mecânica e Metalurgia":"#374151;background:#f3f4f6",
+  "Segurança":"#991b1b;background:#fee2e2",
+  "Gestão e Negócios":"#166534;background:#dcfce7",
+  "Construção Civil":"#9a3412;background:#ffedd5",
+  "Idiomas":"#6b21a8;background:#f3e8ff"
+};
+let state={view:'landing',courses:[...INITIAL_COURSES],authUser:null,loginError:'',toast:null,search:'',catFilter:'Todas',priceFilter:'Todos',empTab:'list',empForm:{name:'',hours:'',category:CATEGORIES[0],price:'',description:''},empErrors:{}};
+function fmtPrice(p){return p===0?'Gratuito':`R$ ${p.toFixed(2).replace('.',',')}`}
+function fmtShort(p){return p===0?'Grátis':`R$${p}`}
+function badgeStyle(cat){const v=BADGE_COLORS[cat]||'#374151;background:#f3f4f6';const[c,b]=v.split(';');return`color:${c};${b};font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px`}
+
+function showToast(msg,color='#16a34a'){state.toast={msg,color};render();setTimeout(()=>{state.toast=null;render()},3500)}
+function nav(v){state.view=v;state.loginError='';render()}
+
+function courseCard(c,showBtn=false){return`
+<article style="background:#fff;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(0,0,0,.06);display:flex;flex-direction:column;overflow:hidden;transition:box-shadow .2s">
+  <div style="height:4px;background:linear-gradient(90deg,##e30613,##E34000)"></div>
+  <div style="padding:16px;display:flex;flex-direction:column;flex:1">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px">
+      <span style="${badgeStyle(c.category)}">${c.category}</span>
+      <span style="font-size:11px;color:#94a3b8;font-weight:500;white-space:nowrap">${c.hours}h</span>
+    </div>
+    <h3 style="font-weight:800;color:#0f172a;font-size:14px;line-height:1.4;margin-bottom:8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${c.name}</h3>
+    <p style="font-size:12px;color:#64748b;flex:1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.5;margin-bottom:12px">${c.description||''}</p>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid #f1f5f9">
+      <span style="font-weight:800;font-size:14px;color:${c.price===0?'#16a34a':'#ea580c'}">${fmtPrice(c.price)}</span>
+      ${showBtn?`<button onclick="handleEnroll('${c.name}')" style="background:#e30613;color:#fff;font-size:11px;font-weight:700;padding:6px 14px;border-radius:10px;border:none;cursor:pointer">Inscrever-se</button>`:''}
+    </div>
+  </div>
+</article>`}
+
+function handleEnroll(name){showToast(`✅ Inscrição em "${name}" realizada!`)}
+
+function renderLanding(){
+  const top8=state.courses.slice(0,8);
+  return`
+<div style="background:#0f172a;min-height:100vh;position:relative">
+  <!-- Navbar -->
+  <nav style="background:#0f172a;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;border-bottom:1px solid rgba(255,255,255,.08)">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:34px;height:34px;background:#e30613;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:14px">S</div>
+      <div>
+        <div style="color:#fff;font-weight:900;font-size:13px;line-height:1">SENAI</div>
+        <div style="color:##E34000;font-size:10px;line-height:1.4">Jaú / SP</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button onclick="nav('studentLogin')" style="background:transparent;border:1px solid rgba(255,255,255,.2);color:#cbd5e1;font-size:12px;font-weight:600;padding:7px 14px;border-radius:10px;cursor:pointer">Sou Aluno</button>
+      <button onclick="nav('employeeLogin')" style="background:#e30613;border:none;color:#fff;font-size:12px;font-weight:700;padding:7px 14px;border-radius:10px;cursor:pointer">Colaborador</button>
+    </div>
+  </nav>
+  <!-- Hero -->
+  <div style="padding:40px 24px 32px;max-width:700px;margin:0 auto">
+    <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(249,115,22,.15);border:1px solid rgba(249,115,22,.3);color:##E34000;font-size:11px;font-weight:700;padding:6px 14px;border-radius:99px;margin-bottom:20px">
+      <span style="width:7px;height:7px;background:##E34000;border-radius:50%;display:inline-block" class="animate-pulse"></span>
+      Matrículas Abertas — Turmas 2025
+    </div>
+    <h1 style="font-size:42px;font-weight:900;color:#fff;line-height:1.05;margin-bottom:14px;letter-spacing:-1px">Construa<br><span style="color:#e30613">seu futuro</span><br><span style="color:#64748b;font-size:30px;font-weight:700">com o SENAI</span></h1>
+    <p style="color:#94a3b8;font-size:15px;line-height:1.7;margin-bottom:24px;max-width:420px">Cursos técnicos e profissionalizantes reconhecidos pela indústria. Do iniciante ao especialista — o SENAI Jaú tem o caminho certo para você.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px">
+      <button onclick="nav('studentLogin')" style="background:#e30613;color:#fff;font-weight:800;font-size:14px;padding:13px 26px;border-radius:14px;border:none;cursor:pointer">Ver Cursos Disponíveis</button>
+      <a href="#cursos-section" style="border:1px solid rgba(255,255,255,.25);color:#fff;font-weight:600;font-size:14px;padding:13px 26px;border-radius:14px;text-decoration:none">Saiba Mais</a>
+    </div>
+    <div style="display:flex;gap:32px">
+      ${[['12+','Cursos'],['50k+','Formados'],['95%','Empregabilidade']].map(([v,l])=>`<div><div style="color:##E34000;font-weight:900;font-size:22px;line-height:1">${v}</div><div style="color:#64748b;font-size:12px;margin-top:4px">${l}</div></div>`).join('')}
+    </div>
+  </div>
+  <!-- Cursos em destaque -->
+  <div id="cursos-section" style="background:#f8fafc;padding:40px 24px;border-radius:20px 20px 0 0">
+    <div style="text-align:center;margin-bottom:28px">
+      <p style="color:#e30613;font-weight:700;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px">Formação Profissional</p>
+      <h2 style="font-weight:900;color:#0f172a;font-size:26px">Cursos em Destaque</h2>
+      <p style="color:#64748b;font-size:13px;margin-top:6px">Os cursos mais procurados e com maior demanda no mercado regional.</p>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-bottom:24px">
+      ${top8.map(c=>courseCard(c,true)).join('')}
+    </div>
+    <div style="text-align:center">
+      <button onclick="nav('studentLogin')" style="background:#0f172a;color:#fff;font-weight:700;font-size:13px;padding:13px 28px;border-radius:14px;border:none;cursor:pointer">Ver Todos os ${state.courses.length} Cursos</button>
+    </div>
+  </div>
+  <!-- Benefícios -->
+  <div style="background:#fff;padding:40px 24px">
+    <div style="text-align:center;margin-bottom:28px">
+      <p style="color:#e30613;font-weight:700;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px">Por que escolher</p>
+      <h2 style="font-weight:900;color:#0f172a;font-size:26px">Vantagens do SENAI</h2>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px">
+      ${[['🏭','Parceria com a Indústria','Currículos desenvolvidos com empresas da região para empregabilidade real.'],
+         ['👨‍🏫','Instrutores Especializados','Profissionais com experiência prática de mercado.'],
+         ['🔧','Laboratórios Modernos','Infraestrutura de ponta com equipamentos industriais reais.'],
+         ['📜','Certificação Reconhecida','Aceita em todo o Brasil e reconhecida internacionalmente.'],
+         ['💼','Alta Empregabilidade','95% inseridos no mercado em até 6 meses.'],
+         ['💰','Gratuidade e Bolsas','Cursos gratuitos e bolsas para quem não pode pagar.']].map(([i,t,d])=>`
+        <div style="padding:18px;border-radius:14px;border:1px solid #e2e8f0">
+          <div style="font-size:28px;margin-bottom:10px">${i}</div>
+          <div style="font-weight:800;color:#0f172a;font-size:13px;margin-bottom:6px">${t}</div>
+          <div style="font-size:12px;color:#64748b;line-height:1.5">${d}</div>
+        </div>`).join('')}
+    </div>
+  </div>
+  <!-- Footer -->
+  <footer style="background:#020617;padding:28px 24px;color:#94a3b8;font-size:12px;text-align:center;border-top:1px solid rgba(255,255,255,.06)">
+    <p style="color:#fff;font-weight:800;margin-bottom:6px">SENAI Jaú</p>
+    <p>📍 Rua Benedito Moreira, 123 — Jaú/SP &nbsp;|&nbsp; 📞 (14) 3622-0000 &nbsp;|&nbsp; ✉️ jau@sp.senai.br</p>
+    <p style="margin-top:10px;color:#475569">© 2025 SENAI Jaú. Todos os direitos reservados.</p>
+  </footer>
+</div>`}
+
+function renderLogin(isStudent){
+  const hint=isStudent?'aluno@senai.com / 123456':'colaborador@senai.com / 123456';
+  const icon=isStudent?'🎓':'👔';
+  const title=isStudent?'Área do Aluno':'Área do Colaborador';
+  return`
+<div style="min-height:100vh;background:linear-gradient(135deg,#0f172a,#1e3a5f);display:flex;align-items:center;justify-content:center;padding:24px">
+  <div style="width:100%;max-width:400px">
+    <button onclick="nav('landing')" style="background:none;border:none;color:#94a3b8;font-size:13px;cursor:pointer;margin-bottom:24px;display:flex;align-items:center;gap:6px">← Voltar ao início</button>
+    <div style="background:#fff;border-radius:24px;padding:32px;box-shadow:0 25px 50px rgba(0,0,0,.25)">
+      <div style="text-align:center;margin-bottom:28px">
+        <div style="width:60px;height:60px;background:#fff7ed;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 12px">${icon}</div>
+        <h1 style="font-weight:900;font-size:22px;color:#0f172a">${title}</h1>
+        <p style="color:#64748b;font-size:13px;margin-top:4px">${isStudent?'Entre para explorar os cursos disponíveis':'Acesso restrito a colaboradores do SENAI'}</p>
+      </div>
+      ${state.loginError?`<div style="background:#fef2f2;border:1px solid #fecaca;color:#dc2626;font-size:12px;padding:12px 16px;border-radius:12px;margin-bottom:16px">${state.loginError}</div>`:''}
+      <div style="margin-bottom:16px">
+        <label style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:6px">E-mail</label>
+        <input id="inp-email" type="email" placeholder="${isStudent?'aluno':'colaborador'}@senai.com" style="width:100%;padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:12px;font-size:13px;outline:none;font-family:inherit">
+      </div>
+      <div style="margin-bottom:20px">
+        <label style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:6px">Senha</label>
+        <input id="inp-pass" type="password" placeholder="••••••" style="width:100%;padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:12px;font-size:13px;outline:none;font-family:inherit">
+      </div>
+      <button onclick="doLogin(${isStudent})" style="width:100%;background:#e30613;color:#fff;font-weight:800;font-size:14px;padding:14px;border-radius:12px;border:none;cursor:pointer">Entrar</button>
+      <div style="margin-top:18px;padding:14px;background:#f8fafc;border-radius:12px;border:1px solid #e2e8f0">
+        <p style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">Credenciais de demonstração:</p>
+        <p style="font-size:11px;color:#94a3b8;font-family:monospace">${hint}</p>
+      </div>
+    </div>
+  </div>
+</div>`}
+
+function doLogin(isStudent){
+  const email=document.getElementById('inp-email').value;
+  const pass=document.getElementById('inp-pass').value;
+  if(isStudent){
+    if(email==='aluno@senai.com'&&pass==='123456'){state.authUser={name:'João Silva'};state.loginError='';nav('studentArea')}
+    else{state.loginError='E-mail ou senha incorretos. Use as credenciais de demonstração.';render()}
+  } else {
+    if(email==='colaborador@senai.com'&&pass==='123456'){state.authUser={name:'Ana Souza'};state.loginError='';nav('employeeArea')}
+    else{state.loginError='E-mail ou senha incorretos. Use as credenciais de demonstração.';render()}
+  }
+}
+
+function getFiltered(){
+  return state.courses.filter(c=>{
+    const sl=state.search.toLowerCase();
+    const ms=!state.search||c.name.toLowerCase().includes(sl)||c.category.toLowerCase().includes(sl)||(c.description&&c.description.toLowerCase().includes(sl));
+    const mc=state.catFilter==='Todas'||c.category===state.catFilter;
+    const mp=state.priceFilter==='Todos'||(state.priceFilter==='Gratuito'&&c.price===0)||(state.priceFilter==='Pago'&&c.price>0);
+    return ms&&mc&&mp;
+  });
+}
+
+function renderStudentArea(){
+  const filtered=getFiltered();
+  const allCats=['Todas',...new Set(state.courses.map(c=>c.category))];
+  return`
+<div style="min-height:100vh;background:#f8fafc">
+  <header style="background:#0f172a;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:10">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:30px;height:30px;background:#e30613;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:12px">S</div>
+      <div><div style="color:#fff;font-weight:800;font-size:12px">Área do Aluno</div><div style="color:##E34000;font-size:10px">Olá, ${state.authUser?.name||'Aluno'}! 👋</div></div>
+    </div>
+    <button onclick="nav('landing')" style="background:transparent;border:1px solid rgba(255,255,255,.2);color:#94a3b8;font-size:11px;padding:6px 12px;border-radius:8px;cursor:pointer">Sair</button>
+  </header>
+  <main style="max-width:960px;margin:0 auto;padding:24px">
+    <div style="margin-bottom:20px">
+      <h1 style="font-weight:900;font-size:24px;color:#0f172a">Cursos Disponíveis</h1>
+      <p style="color:#64748b;font-size:13px;margin-top:4px">${state.courses.length} no catálogo · <b>${filtered.length} encontrados</b></p>
+    </div>
+    <!-- Filtros -->
+    <div style="background:#fff;border-radius:16px;border:1px solid #e2e8f0;padding:14px;margin-bottom:20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <div style="flex:1;min-width:200px;position:relative">
+        <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px">🔍</span>
+        <input type="search" id="search-inp" value="${state.search}" oninput="state.search=this.value;render()" placeholder="Buscar curso ou categoria..." style="width:100%;padding:9px 12px 9px 32px;border:1.5px solid #e2e8f0;border-radius:12px;font-size:13px;outline:none;font-family:inherit">
+      </div>
+      <select id="cat-sel" onchange="state.catFilter=this.value;render()" style="padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:12px;font-size:12px;background:#fff;cursor:pointer;font-family:inherit">
+        ${allCats.map(c=>`<option value="${c}" ${state.catFilter===c?'selected':''}>${c}</option>`).join('')}
+      </select>
+      <select id="price-sel" onchange="state.priceFilter=this.value;render()" style="padding:9px 12px;border:1.5px solid #e2e8f0;border-radius:12px;font-size:12px;background:#fff;cursor:pointer;font-family:inherit">
+        <option value="Todos" ${state.priceFilter==='Todos'?'selected':''}>Todos os preços</option>
+        <option value="Gratuito" ${state.priceFilter==='Gratuito'?'selected':''}>Gratuitos</option>
+        <option value="Pago" ${state.priceFilter==='Pago'?'selected':''}>Pagos</option>
+      </select>
+      ${(state.search||state.catFilter!=='Todas'||state.priceFilter!=='Todos')?
+        `<button onclick="state.search='';state.catFilter='Todas';state.priceFilter='Todos';render()" style="background:none;border:none;color:#e30613;font-size:12px;font-weight:700;cursor:pointer">Limpar ✕</button>`:''}
+    </div>
+    <!-- Grid -->
+    ${filtered.length===0?
+      `<div style="text-align:center;padding:60px 0;color:#94a3b8"><div style="font-size:48px;margin-bottom:12px">🔎</div><p style="font-weight:700;font-size:16px;color:#475569">Nenhum curso encontrado</p><p style="font-size:13px;margin-top:6px">Ajuste os filtros ou remova os termos de busca.</p></div>`:
+      `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px">${filtered.map(c=>courseCard(c,true)).join('')}</div>`
+    }
+  </main>
+</div>`}
+
+function renderEmployeeArea(){
+  const {empTab,empForm,empErrors}=state;
+  return`
+<div style="min-height:100vh;background:#f8fafc">
+  <header style="background:#0f172a;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:10">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:30px;height:30px;background:#e30613;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:12px">S</div>
+      <div><div style="color:#fff;font-weight:800;font-size:12px">Área do Colaborador</div><div style="color:##E34000;font-size:10px">Olá, ${state.authUser?.name||'Colaborador'}! 👔</div></div>
+    </div>
+    <button onclick="nav('landing')" style="background:transparent;border:1px solid rgba(255,255,255,.2);color:#94a3b8;font-size:11px;padding:6px 12px;border-radius:8px;cursor:pointer">Sair</button>
+  </header>
+  <main style="max-width:960px;margin:0 auto;padding:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1 style="font-weight:900;font-size:24px;color:#0f172a">Gerenciar Cursos</h1>
+        <p style="color:#64748b;font-size:13px;margin-top:4px">${state.courses.length} cursos cadastrados</p>
+      </div>
+      <button onclick="state.empTab=state.empTab==='add'?'list':'add';render()" style="background:#e30613;color:#fff;font-weight:700;font-size:13px;padding:10px 18px;border-radius:12px;border:none;cursor:pointer">
+        ${empTab==='add'?'← Ver Lista':'+ Novo Curso'}
+      </button>
+    </div>
+    <!-- Tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:20px">
+      <button onclick="state.empTab='list';render()" style="padding:10px 18px;border-radius:12px;font-size:12px;font-weight:700;cursor:pointer;border:${empTab==='list'?'none':'1.5px solid #e2e8f0'};background:${empTab==='list'?'#0f172a':'#fff'};color:${empTab==='list'?'#fff':'#475569'}">📋 Lista de Cursos</button>
+      <button onclick="state.empTab='add';render()" style="padding:10px 18px;border-radius:12px;font-size:12px;font-weight:700;cursor:pointer;border:${empTab==='add'?'none':'1.5px solid #e2e8f0'};background:${empTab==='add'?'#0f172a':'#fff'};color:${empTab==='add'?'#fff':'#475569'}">➕ Cadastrar Curso</button>
+    </div>
+
+    ${empTab==='list'?
+      `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px">${state.courses.map(c=>courseCard(c,false)).join('')}</div>`:
+      `<div style="max-width:520px">
+        <div style="background:#fff;border-radius:20px;border:1px solid #e2e8f0;padding:28px">
+          <h2 style="font-weight:900;font-size:18px;color:#0f172a;margin-bottom:20px">Cadastrar Novo Curso</h2>
+          <div style="margin-bottom:14px">
+            <label style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:5px">Nome do Curso *</label>
+            <input id="ef-name" type="text" value="${empForm.name}" oninput="state.empForm.name=this.value" placeholder="Ex: Programação em Python" style="width:100%;padding:11px 14px;border:1.5px solid ${empErrors.name?'#f87171':'#e2e8f0'};border-radius:12px;font-size:13px;outline:none;font-family:inherit">
+            ${empErrors.name?`<p style="color:#ef4444;font-size:11px;margin-top:4px">${empErrors.name}</p>`:''}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:5px">Carga Horária (h) *</label>
+              <input id="ef-hours" type="number" min="1" value="${empForm.hours}" oninput="state.empForm.hours=this.value" placeholder="Ex: 80" style="width:100%;padding:11px 14px;border:1.5px solid ${empErrors.hours?'#f87171':'#e2e8f0'};border-radius:12px;font-size:13px;outline:none;font-family:inherit">
+              ${empErrors.hours?`<p style="color:#ef4444;font-size:11px;margin-top:4px">${empErrors.hours}</p>`:''}
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:5px">Preço (R$) *</label>
+              <input id="ef-price" type="number" min="0" step="0.01" value="${empForm.price}" oninput="state.empForm.price=this.value" placeholder="0 = Gratuito" style="width:100%;padding:11px 14px;border:1.5px solid ${empErrors.price?'#f87171':'#e2e8f0'};border-radius:12px;font-size:13px;outline:none;font-family:inherit">
+              ${empErrors.price?`<p style="color:#ef4444;font-size:11px;margin-top:4px">${empErrors.price}</p>`:''}
+            </div>
+          </div>
+          <div style="margin-bottom:14px">
+            <label style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:5px">Categoria *</label>
+            <select id="ef-cat" onchange="state.empForm.category=this.value" style="width:100%;padding:11px 14px;border:1.5px solid #e2e8f0;border-radius:12px;font-size:13px;background:#fff;cursor:pointer;font-family:inherit">
+              ${CATEGORIES.map(c=>`<option value="${c}" ${empForm.category===c?'selected':''}>${c}</option>`).join('')}
+            </select>
+          </div>
+          <div style="margin-bottom:20px">
+            <label style="display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:5px">Descrição <span style="color:#94a3b8;font-weight:400">(opcional)</span></label>
+            <textarea id="ef-desc" oninput="state.empForm.description=this.value" placeholder="Descreva os objetivos e conteúdo programático..." rows="3" style="width:100%;padding:11px 14px;border:1.5px solid #e2e8f0;border-radius:12px;font-size:13px;outline:none;resize:none;font-family:inherit">${empForm.description}</textarea>
+          </div>
+          <div style="display:flex;gap:10px">
+            <button onclick="submitCourse()" style="flex:1;background:#e30613;color:#fff;font-weight:800;font-size:14px;padding:14px;border-radius:12px;border:none;cursor:pointer">Cadastrar Curso</button>
+            <button onclick="state.empForm={name:'',hours:'',category:CATEGORIES[0],price:'',description:''};state.empErrors={};render()" style="padding:14px 20px;border:1.5px solid #e2e8f0;background:#fff;color:#475569;font-weight:700;font-size:13px;border-radius:12px;cursor:pointer">Limpar</button>
+          </div>
+        </div>
+      </div>`
+    }
+  </main>
+</div>`}
+
+function submitCourse(){
+  const f=state.empForm;
+  const e={};
+  if(!f.name.trim())e.name='O nome do curso é obrigatório.';
+  if(!f.hours||isNaN(f.hours)||Number(f.hours)<=0)e.hours='Carga horária inválida.';
+  if(f.price===''||isNaN(f.price)||Number(f.price)<0)e.price='Preço inválido.';
+  if(Object.keys(e).length>0){state.empErrors=e;render();return}
+  const nc={id:Date.now(),name:f.name.trim(),hours:Number(f.hours),category:f.category,price:Number(f.price),description:f.description.trim()};
+  state.courses=[nc,...state.courses];
+  state.empForm={name:'',hours:'',category:CATEGORIES[0],price:'',description:''};
+  state.empErrors={};
+  state.empTab='list';
+  showToast(`✅ Curso "${nc.name}" cadastrado!`);
+}
+
+function render(){
+  const app=document.getElementById('app');
+  let html='';
+  if(state.view==='landing')html=renderLanding();
+  else if(state.view==='studentLogin')html=renderLogin(true);
+  else if(state.view==='employeeLogin')html=renderLogin(false);
+  else if(state.view==='studentArea')html=renderStudentArea();
+  else if(state.view==='employeeArea')html=renderEmployeeArea();
+  app.innerHTML=html;
+  if(state.toast){
+    const t=document.createElement('div');
+    t.className='toast-in';
+    t.style.cssText=`position:fixed;bottom:20px;right:20px;background:${state.toast.color};color:#fff;font-size:13px;font-weight:600;padding:14px 20px;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,.2);z-index:9999;display:flex;align-items:center;gap:10px;max-width:320px`;
+    t.textContent=state.toast.msg;
+    document.body.appendChild(t);
+    setTimeout(()=>t.remove(),3500);
+  }
+  if(state.view==='studentArea'){
+    const si=document.getElementById('search-inp');
+    if(si){si.focus();si.setSelectionRange(si.value.length,si.value.length)}
+  }
+}
+render();
+</script>
